@@ -56,9 +56,9 @@ const USERS_TO_CREATE = [
   { name: '黎月新', departmentName: '运营部', role: 'Employee' },
   { name: '吴湘环', departmentName: '运营部', role: 'Employee' },
   { name: '陈建华', departmentName: '业务部', role: 'Employee' },
-  { name: '周光宇', departmentName: 'IT部', role: 'Employee' },
+  { name: '程文豪', departmentName: 'IT部', role: 'Employee' },
   { name: '陈玉娇', departmentName: '品质部', role: 'Employee' },
-  { name: '黄樱霞', departmentName: '产品部', role: 'Employee' },
+  { name: '吴郁权', departmentName: '产品部', role: 'Employee' },
 ];
 
 const VALID_ROLES = new Set(['Employee', 'Manager', 'Admin']);
