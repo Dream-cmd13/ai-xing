@@ -198,6 +198,7 @@ export interface User {
   reviews?: Record<string, ReviewEntry[]>;
   systemRoleIds?: string[];
   customPermissions?: Record<string, MenuPermission>;
+  isActive?: boolean;
   updatedAt?: number;
   rowVersion?: number;
 }

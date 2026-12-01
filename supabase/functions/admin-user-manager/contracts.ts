@@ -19,6 +19,9 @@ export type AdminUserErrorCode =
   | "TARGET_USER_NOT_FOUND"
   | "SELF_RESET_NOT_ALLOWED"
   | "PASSWORD_RESET_FAILED"
+  | "SELF_STATUS_CHANGE_NOT_ALLOWED"
+  | "USER_STATUS_UPDATE_FAILED"
+  | "STATUS_COMPENSATION_FAILED"
   | "CONFIGURATION_ERROR"
   | "INTERNAL_ERROR";
 
@@ -62,6 +65,8 @@ export interface AdminUserDependencies {
     authId: string,
   ): Promise<{ id: string; authId: string } | null>;
   updateAuthPassword(authId: string, password: string): Promise<void>;
+  updateAuthBan(authId: string, banned: boolean): Promise<void>;
+  updateBusinessUserActive(userId: string, isActive: boolean): Promise<void>;
   createId(): string;
 }
 
@@ -75,4 +80,9 @@ export type CreateUserResult = {
 export type ResetPasswordResult = {
   authId: string;
   temporaryPassword: string;
+};
+
+export type SetUserActiveResult = {
+  authId: string;
+  isActive: boolean;
 };

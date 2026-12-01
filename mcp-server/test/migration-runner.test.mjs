@@ -6,11 +6,11 @@ import {
   checksum, MIGRATION_MANIFEST, RELEASE_ID, runMigrations, unwrapTransaction,
 } from '../scripts/migrate.mjs';
 
-test('publishes unbounded review text migration as the latest release contract', () => {
-  assert.equal(RELEASE_ID, '2026-09-14-review-text-unbounded');
+test('publishes user active status migration as the latest release contract', () => {
+  assert.equal(RELEASE_ID, '2026-12-01-user-active-status');
   assert.deepEqual(MIGRATION_MANIFEST.slice(-2), [
-    '2026-09-07_workbench_shanghai_calendar_day.sql',
     '2026-09-14_review_text_unbounded.sql',
+    '2026-12-01_user_active_status.sql',
   ]);
 });
 

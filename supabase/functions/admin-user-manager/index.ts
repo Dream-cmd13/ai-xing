@@ -128,6 +128,19 @@ function createRuntimeDependencies(
       });
       if (error) throw error;
     },
+    async updateAuthBan(authId, banned) {
+      const { error } = await serviceClient.auth.admin.updateUserById(authId, {
+        ban_duration: banned ? "876000h" : "none",
+      });
+      if (error) throw error;
+    },
+    async updateBusinessUserActive(userId, isActive) {
+      const { error } = await serviceClient
+        .from("users")
+        .update({ is_active: isActive })
+        .eq("id", userId);
+      if (error) throw error;
+    },
     createId: () => `user-${crypto.randomUUID()}`,
   };
 

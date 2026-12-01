@@ -6,6 +6,7 @@ import {
   type CreateUserResult,
   DEFAULT_PASSWORD,
   type ResetPasswordResult,
+  type SetUserActiveResult,
 } from "./contracts.ts";
 
 const USERNAME_PATTERN = /^[a-z0-9._-]{1,64}$/;
@@ -75,6 +76,19 @@ function parseResetInput(input: unknown): string {
     throw new AdminUserError("INVALID_REQUEST", "用户身份标识格式不正确", 400);
   }
   return authId.toLowerCase();
+}
+
+function parseSetActiveInput(
+  input: unknown,
+): { authId: string; isActive: boolean } {
+  if (!isRecord(input) || typeof input.is_active !== "boolean") {
+    throw new AdminUserError("INVALID_REQUEST", "启用/禁用参数格式不正确", 400);
+  }
+  const authId = typeof input.auth_id === "string" ? input.auth_id.trim() : "";
+  if (!AUTH_ID_PATTERN.test(authId)) {
+    throw new AdminUserError("INVALID_REQUEST", "用户身份标识格式不正确", 400);
+  }
+  return { authId: authId.toLowerCase(), isActive: input.is_active };
 }
 
 export async function createUser(
@@ -173,4 +187,59 @@ export async function resetPassword(
   }
 
   return { authId, temporaryPassword: DEFAULT_PASSWORD };
+}
+
+export async function setUserActive(
+  input: unknown,
+  callerAuthId: string,
+  dependencies: AdminUserDependencies,
+): Promise<SetUserActiveResult> {
+  const { authId, isActive } = parseSetActiveInput(input);
+  if (authId === callerAuthId.toLowerCase()) {
+    throw new AdminUserError(
+      "SELF_STATUS_CHANGE_NOT_ALLOWED",
+      "不能在此处启用或禁用当前登录账号",
+      400,
+    );
+  }
+
+  const targetUser = await dependencies.findUserByAuthId(authId);
+  if (!targetUser || targetUser.authId !== authId) {
+    throw new AdminUserError(
+      "TARGET_USER_NOT_FOUND",
+      "未找到已绑定的目标用户",
+      404,
+    );
+  }
+
+  try {
+    await dependencies.updateAuthBan(authId, !isActive);
+  } catch {
+    throw new AdminUserError(
+      "USER_STATUS_UPDATE_FAILED",
+      "更新账号状态失败",
+      502,
+    );
+  }
+
+  try {
+    await dependencies.updateBusinessUserActive(targetUser.id, isActive);
+  } catch {
+    try {
+      await dependencies.updateAuthBan(authId, isActive);
+    } catch {
+      throw new AdminUserError(
+        "STATUS_COMPENSATION_FAILED",
+        "用户资料状态更新失败，且登录状态回滚失败，请联系管理员处理",
+        500,
+      );
+    }
+    throw new AdminUserError(
+      "USER_STATUS_UPDATE_FAILED",
+      "更新账号状态失败",
+      500,
+    );
+  }
+
+  return { authId, isActive };
 }

@@ -129,6 +129,7 @@ const mapUserRow = (u: any): User => {
     reviews: reviewsMap,
     systemRoleIds: normalizeStringArray(u.system_role_ids),
     customPermissions: normalizeObject(u.custom_permissions),
+    isActive: u.is_active !== false,
     updatedAt: u.updated_at,
     rowVersion: normalizeRowVersion(u.row_version)
   };
@@ -251,7 +252,7 @@ const mapTaskRow = (t: any): PADEntry => ({
   rowVersion: normalizeRowVersion(t.rowVersion ?? t.row_version)
 });
 
-const USERS_SELECT_FIELDS = 'id,auth_id,username,name,role,department_id,pad_permissions,reviews,system_role_ids,custom_permissions,updated_at,row_version';
+const USERS_SELECT_FIELDS = 'id,auth_id,username,name,role,department_id,pad_permissions,reviews,system_role_ids,custom_permissions,is_active,updated_at,row_version';
 const DEPARTMENTS_SELECT_FIELDS = 'id,name,manager_name,manager_user_id,responsibilities,roles,role_members,attributes,sub_departments,okrs,reviews,updated_at,row_version';
 const PROCESSES_SELECT_FIELDS = 'id,department_id,created_by,name,category,level,version,is_active,type,owner,co_owner,objective,nodes,links,history,updated_at,row_version';
 const STRATEGY_SELECT_FIELDS = 'id,mission,vision,customer_issues,employee_issues,company_okrs,updated_at,row_version';

@@ -22,6 +22,8 @@ function createAdminDependencies(): AdminUserDependencies {
     insertBusinessUser: async () => {},
     findUserByAuthId: async (authId) => ({ id: "user-target", authId }),
     updateAuthPassword: async () => {},
+    updateAuthBan: async () => {},
+    updateBusinessUserActive: async () => {},
     createId: () => "user-33333333-3333-4333-8333-333333333333",
   };
 }
@@ -190,6 +192,18 @@ Deno.test("handler resets a bound target user", async () => {
     authId: targetAuthId,
     temporaryPassword: "888888",
   });
+});
+
+Deno.test("handler sets the active status of a bound target user", async () => {
+  const response = await createHandler()(createRequest({
+    action: "set_user_active",
+    auth_id: targetAuthId,
+    is_active: false,
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.data, { authId: targetAuthId, isActive: false });
 });
 
 Deno.test("handler rejects unknown actions with a stable error code", async () => {

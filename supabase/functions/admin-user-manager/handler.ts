@@ -3,7 +3,7 @@ import {
   AdminUserError,
   type AdminUserErrorCode,
 } from "./contracts.ts";
-import { createUser, resetPassword } from "./service.ts";
+import { createUser, resetPassword, setUserActive } from "./service.ts";
 
 export type HandlerLogEntry = {
   requestId: string;
@@ -151,6 +151,8 @@ export function createAdminUserHandler(
         data = await createUser(body, dependencies.adminUser);
       } else if (action === "reset_password") {
         data = await resetPassword(body, callerAuthId, dependencies.adminUser);
+      } else if (action === "set_user_active") {
+        data = await setUserActive(body, callerAuthId, dependencies.adminUser);
       } else {
         throw new AdminUserError("INVALID_ACTION", "不支持的管理员操作", 400);
       }

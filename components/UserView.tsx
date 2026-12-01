@@ -8,7 +8,7 @@ import { usePermissions } from '../hooks/usePermissions';
 
 import { AppState, User, Department, MenuPermission, UserRole } from '../types';
 import { addUser as addDbUser, updateUser as updateDbUser, deleteUser as deleteDbUser } from '../data';
-import { createAdminUser, resetAdminUserPassword } from '../services/backendGateway';
+import { createAdminUser, resetAdminUserPassword, setAdminUserActive } from '../services/backendGateway';
 import { getUserRoleLabel } from '../utils/permissions';
 import { 
   Plus, Trash2, ShieldCheck, User as UserIcon, Key, RotateCcw,
@@ -54,6 +54,7 @@ const UserView: React.FC = () => {
   // Custom Confirmation Modals
   const [pendingDeleteUser, setPendingDeleteUser] = useState<User | null>(null);
   const [pendingResetUser, setPendingResetUser] = useState<User | null>(null);
+  const [pendingStatusUser, setPendingStatusUser] = useState<User | null>(null);
   const [showAlert, setShowAlert] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
 
@@ -186,6 +187,37 @@ const UserView: React.FC = () => {
       setShowAlert(true);
     } finally {
       setPendingResetUser(null);
+    }
+  };
+
+  const requestToggleActive = (user: User) => {
+    if (isDirty) {
+      setAlertMessage('请先保存当前修改，再启用或禁用账号');
+      setShowAlert(true);
+      return;
+    }
+    setPendingStatusUser(user);
+  };
+
+  const performToggleActive = async () => {
+    if (!pendingStatusUser) return;
+    const user = pendingStatusUser;
+    setPendingStatusUser(null);
+    if (!user.auth_id) {
+      setAlertMessage('无法操作：该用户尚未绑定 Auth 账号');
+      setShowAlert(true);
+      return;
+    }
+
+    const nextActive = user.isActive === false;
+    try {
+      await setAdminUserActive(user.auth_id, nextActive);
+      acceptPersistedUser({ ...user, isActive: nextActive });
+      setAlertMessage(nextActive ? '账号已启用' : '账号已禁用');
+      setShowAlert(true);
+    } catch (err: any) {
+      setAlertMessage(`操作失败: ${err.message}`);
+      setShowAlert(true);
     }
   };
 
@@ -358,12 +390,12 @@ const UserView: React.FC = () => {
               {filteredUsers.map(u => {
                 const dept = flatDepts.find(d => d.id === u.departmentId);
                 return (
-                  <div key={u.id} className="bg-white p-4 md:p-8 rounded-[3rem] border-2 shadow-sm border-slate-100 flex flex-col md:flex-row gap-6 md:gap-10">
+                  <div key={u.id} className={`${u.isActive === false ? 'bg-slate-50' : 'bg-white'} p-4 md:p-8 rounded-[3rem] border-2 shadow-sm border-slate-100 flex flex-col md:flex-row gap-6 md:gap-10`}>
                     <div className="flex-1 flex flex-col md:flex-row gap-6 md:gap-10">
                       <div className="w-full md:w-80 flex flex-col gap-4 border-b md:border-b-0 md:border-r pb-6 md:pb-0 pr-0 md:pr-10">
                         <div className="flex items-center gap-4">
                           <div className={`w-14 h-14 rounded-2xl flex items-center justify-center ${u.role === 'Admin' ? 'bg-brand-50 text-brand-600' : u.role === 'Manager' ? 'bg-amber-50 text-amber-600' : 'bg-slate-50 text-slate-400'}`}>{u.role === 'Admin' ? <ShieldCheck size={28}/> : <UserIcon size={28}/>}</div>
-                          <div><h4 className="font-black text-xl text-slate-800">{u.name}</h4><p className="text-[10px] font-black text-slate-400 uppercase">账号: {u.username}</p></div>
+                          <div><h4 className="font-black text-xl text-slate-800">{u.name}{u.isActive === false && <span className="ml-2 px-2 py-0.5 rounded-lg bg-red-50 text-red-500 text-[10px] font-black align-middle">已禁用</span>}</h4><p className="text-[10px] font-black text-slate-400 uppercase">账号: {u.username}</p></div>
                         </div>
                         <div className="space-y-2 mt-4">
                           <div className="flex items-center gap-2 text-[10px] font-black text-slate-500 uppercase"><Building2 size={12}/> {dept?.name || <span className="text-red-400">未分配部门 (请设置)</span>}</div>
@@ -428,6 +460,7 @@ const UserView: React.FC = () => {
                         {u.id !== currentUser.id && canManageUsers && (
                           <div className="flex gap-2 mt-6 pt-6 border-t">
                             <button onClick={() => setPendingResetUser(u)} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase flex items-center justify-center gap-2"><RotateCcw size={14}/> 重置密码</button>
+                            <button onClick={() => requestToggleActive(u)} className="px-4 py-2 bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-xl text-[10px] font-black uppercase flex items-center justify-center gap-2">{u.isActive === false ? <><Unlock size={14}/> 启用账号</> : <><Lock size={14}/> 禁用账号</>}</button>
                             <button onClick={() => setPendingDeleteUser(u)} className="p-2 text-red-200 hover:text-red-500 transition-colors"><Trash2 size={16}/></button>
                           </div>
                         )}
@@ -473,6 +506,21 @@ const UserView: React.FC = () => {
              <div className="flex gap-3">
                 <button onClick={() => setPendingResetUser(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase">取消</button>
                 <button onClick={performResetPassword} className="flex-1 py-3 bg-slate-900 text-white rounded-xl font-black text-xs uppercase">确认重置</button>
+             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirmation: Enable / Disable */}
+      {pendingStatusUser && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/80 backdrop-blur-md p-6">
+          <div className="bg-white rounded-[2.5rem] w-full max-w-sm p-10 shadow-2xl text-center animate-in zoom-in-95">
+             <div className="w-16 h-16 bg-slate-100 text-slate-900 rounded-full flex items-center justify-center mx-auto mb-6">{pendingStatusUser.isActive === false ? <Unlock size={32}/> : <Lock size={32}/>}</div>
+             <h3 className="text-xl font-black mb-2 text-slate-800">{pendingStatusUser.isActive === false ? '启用' : '禁用'}账号 [{pendingStatusUser.name}]？</h3>
+             <p className="text-xs text-slate-400 font-bold mb-8">{pendingStatusUser.isActive === false ? '启用后该用户可以重新登录。' : '禁用后该用户无法登录网页端和 MCP，已登录的会话会在登录凭证到期后失效（默认最长 1 小时）。'}</p>
+             <div className="flex gap-3">
+                <button onClick={() => setPendingStatusUser(null)} className="flex-1 py-3 bg-slate-100 text-slate-600 rounded-xl font-black text-xs uppercase">取消</button>
+                <button onClick={performToggleActive} className={`flex-1 py-3 text-white rounded-xl font-black text-xs uppercase ${pendingStatusUser.isActive === false ? 'bg-slate-900' : 'bg-red-500'}`}>{pendingStatusUser.isActive === false ? '确认启用' : '确认禁用'}</button>
              </div>
           </div>
         </div>

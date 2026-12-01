@@ -50,6 +50,11 @@ export type ResetPasswordResponse = {
   temporaryPassword: string;
 };
 
+export type SetUserActiveResponse = {
+  authId: string;
+  isActive: boolean;
+};
+
 const backendTarget = ((import.meta.env.VITE_BACKEND_TARGET || "flask").trim().toLowerCase() ||
   "flask") as BackendTarget;
 
@@ -155,6 +160,19 @@ export const resetAdminUserPassword = async (
   });
   if (error || !data?.success || !data?.data) {
     throw new Error(await getFunctionErrorMessage(error, data, "重置密码失败"));
+  }
+  return data.data;
+};
+
+export const setAdminUserActive = async (
+  authId: string,
+  isActive: boolean
+): Promise<SetUserActiveResponse> => {
+  const { data, error } = await supabase.functions.invoke("admin-user-manager", {
+    body: { action: "set_user_active", auth_id: authId, is_active: isActive },
+  });
+  if (error || !data?.success || !data?.data) {
+    throw new Error(await getFunctionErrorMessage(error, data, "更新账号状态失败"));
   }
   return data.data;
 };

@@ -640,8 +640,20 @@ test('review text migration removes only the three approved 2000-character limit
   assert.match(sql, /ARRAY\[''plan'', ''action''\]/i);
   assert.match(sql, /v_key IN \(''plan'', ''action''\)/i);
   assert.match(sql, /2026-09-14-review-text-unbounded/i);
-  assert.match(sql, new RegExp(EXPECTED_MANIFEST_DIGEST));
+  assert.match(sql, /02093539289439df2e5081c4208ea41e0528d27b8cbe54b301070c36ab039376/);
   assert.match(sql, /MCP_RELEASE_CONTRACT_UPDATE_FAILED/i);
   assert.doesNotMatch(sql, /(?:ALTER|CREATE|DROP)\s+TABLE|(?:CREATE|DROP)\s+TRIGGER/i);
+  assert.doesNotMatch(sql, /GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE/i);
+});
+
+test('user active status migration only adds an enabled-by-default column', async () => {
+  const sql = await migration('2026-12-01_user_active_status.sql');
+
+  assertTransactional(sql);
+  assert.match(sql, /ALTER TABLE public\.users ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true;/i);
+  assert.match(sql, /2026-12-01-user-active-status/i);
+  assert.match(sql, new RegExp(EXPECTED_MANIFEST_DIGEST));
+  assert.match(sql, /MCP_RELEASE_CONTRACT_UPDATE_FAILED/i);
+  assert.doesNotMatch(sql, /CREATE\s+TABLE|DROP\s+(?:TABLE|COLUMN)|(?:CREATE|DROP)\s+TRIGGER|POLICY/i);
   assert.doesNotMatch(sql, /GRANT\s+(?:SELECT|INSERT|UPDATE|DELETE|ALL)\s+ON\s+TABLE/i);
 });

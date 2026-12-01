@@ -9,7 +9,11 @@ import {
   type AuthCreateInput,
   type BusinessUserInsert,
 } from "../admin-user-manager/contracts.ts";
-import { createUser, resetPassword } from "../admin-user-manager/service.ts";
+import {
+  createUser,
+  resetPassword,
+  setUserActive,
+} from "../admin-user-manager/service.ts";
 
 const callerAuthId = "11111111-1111-4111-8111-111111111111";
 const targetAuthId = "22222222-2222-4222-8222-222222222222";
@@ -37,6 +41,8 @@ function createFakeDependencies(
     insertBusinessUser: async (_input: BusinessUserInsert) => {},
     findUserByAuthId: async (authId: string) => ({ id: "user-target", authId }),
     updateAuthPassword: async () => {},
+    updateAuthBan: async () => {},
+    updateBusinessUserActive: async () => {},
     createId: () => "user-33333333-3333-4333-8333-333333333333",
     ...overrides,
   };
@@ -240,4 +246,155 @@ Deno.test("resetPassword maps Auth failures to a stable error", async () => {
     "PASSWORD_RESET_FAILED",
   );
   assertEquals(error.message.includes("provider details"), false);
+});
+
+function recordStatusCalls(overrides: DependencyOverrides = {}) {
+  const calls: string[] = [];
+  const dependencies = createFakeDependencies({
+    updateAuthBan: async (authId, banned) => {
+      calls.push(`ban:${authId}:${banned}`);
+    },
+    updateBusinessUserActive: async (userId, isActive) => {
+      calls.push(`active:${userId}:${isActive}`);
+    },
+    ...overrides,
+  });
+  return { calls, dependencies };
+}
+
+Deno.test("setUserActive bans Auth before disabling the business user", async () => {
+  const { calls, dependencies } = recordStatusCalls();
+
+  const result = await setUserActive(
+    { auth_id: targetAuthId, is_active: false },
+    callerAuthId,
+    dependencies,
+  );
+
+  assertEquals(calls, [
+    `ban:${targetAuthId}:true`,
+    "active:user-target:false",
+  ]);
+  assertEquals(result, { authId: targetAuthId, isActive: false });
+});
+
+Deno.test("setUserActive lifts the Auth ban when enabling", async () => {
+  const { calls, dependencies } = recordStatusCalls();
+
+  await setUserActive(
+    { auth_id: targetAuthId, is_active: true },
+    callerAuthId,
+    dependencies,
+  );
+
+  assertEquals(calls, [
+    `ban:${targetAuthId}:false`,
+    "active:user-target:true",
+  ]);
+});
+
+Deno.test("setUserActive rejects invalid input and self changes before any write", async () => {
+  const { calls, dependencies } = recordStatusCalls();
+
+  await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: targetAuthId, is_active: "false" },
+        callerAuthId,
+        dependencies,
+      ),
+    "INVALID_REQUEST",
+  );
+  await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: callerAuthId.toUpperCase(), is_active: false },
+        callerAuthId,
+        dependencies,
+      ),
+    "SELF_STATUS_CHANGE_NOT_ALLOWED",
+  );
+  assertEquals(calls, []);
+});
+
+Deno.test("setUserActive rejects unbound Auth users", async () => {
+  const { calls, dependencies } = recordStatusCalls({
+    findUserByAuthId: async () => null,
+  });
+
+  await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: targetAuthId, is_active: false },
+        callerAuthId,
+        dependencies,
+      ),
+    "TARGET_USER_NOT_FOUND",
+  );
+  assertEquals(calls, []);
+});
+
+Deno.test("setUserActive maps Auth failures without touching the business user", async () => {
+  const { calls, dependencies } = recordStatusCalls({
+    updateAuthBan: async () => {
+      throw new Error("provider details must stay private");
+    },
+  });
+
+  const error = await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: targetAuthId, is_active: false },
+        callerAuthId,
+        dependencies,
+      ),
+    "USER_STATUS_UPDATE_FAILED",
+  );
+  assertEquals(error.message.includes("provider details"), false);
+  assertEquals(calls, []);
+});
+
+Deno.test("setUserActive restores the Auth ban when the business update fails", async () => {
+  const { calls, dependencies } = recordStatusCalls({
+    updateBusinessUserActive: async () => {
+      throw new Error("database details must stay private");
+    },
+  });
+
+  await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: targetAuthId, is_active: false },
+        callerAuthId,
+        dependencies,
+      ),
+    "USER_STATUS_UPDATE_FAILED",
+  );
+  assertEquals(calls, [
+    `ban:${targetAuthId}:true`,
+    `ban:${targetAuthId}:false`,
+  ]);
+});
+
+Deno.test("setUserActive reports a failed compensation", async () => {
+  let banCalls = 0;
+  const dependencies = createFakeDependencies({
+    updateAuthBan: async () => {
+      banCalls += 1;
+      if (banCalls > 1) throw new Error("rollback failed");
+    },
+    updateBusinessUserActive: async () => {
+      throw new Error("update failed");
+    },
+  });
+
+  await expectAdminError(
+    () =>
+      setUserActive(
+        { auth_id: targetAuthId, is_active: false },
+        callerAuthId,
+        dependencies,
+      ),
+    "STATUS_COMPENSATION_FAILED",
+  );
 });

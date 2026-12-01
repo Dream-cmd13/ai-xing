@@ -33,6 +33,10 @@ export const getLoginUserFacingError = (error: unknown): string => {
     return '登录尝试过于频繁，请稍后再试';
   }
 
+  if (code === 'user_banned' || message.includes('user is banned')) {
+    return '账号已被禁用，请联系管理员';
+  }
+
   if (
     status === 400 ||
     ['invalid_credentials', 'email_not_confirmed'].includes(code) ||
