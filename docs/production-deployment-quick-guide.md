@@ -1,10 +1,12 @@
 # AI Xing 正式服简版部署手册
 
+> **更新说明（2026-12-21）**：当前系统**不使用宝塔**，也不手工上传 `dist.zip` 替换；正式环境改为在**黑塔**内点击「拉取更新」按钮完成发布，正式访问地址为 `https://remix.btitib.com/login`。下文涉及“宝塔”的历史命令仅作环境配置参考。
+
 适用状态：正式数据库迁移、任务周期回填和 readiness 已完成，26 条历史复盘引用
 已书面接受。本次不重复数据库预检、备份、迁移或回填。
 
 正式分支：`main`；项目目录：`/www/wwwroot/ai-xing`；正式域名：
-`remix.btitib.com`。
+`https://remix.btitib.com/login`（主机 `remix.btitib.com`）。
 
 ## 一、先在本地发布 Edge Function
 
