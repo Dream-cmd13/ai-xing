@@ -19,7 +19,7 @@ interface PeriodAlignmentViewProps {
   visibleTaskIds?: ReadonlySet<string> | null;
   canCreateTask: boolean;
   canEditTask: boolean;
-  onAddTask: (deptId: string, krId?: string, weekId?: string) => void;
+  onAddTask: (weekId: string, alignedKrId: string) => void;
   onTaskClick: (weekId: string, task: PADEntry) => void;
   onOwnerTaskGroupClick: (group: { ownerId: string; ownerName: string; tasks: PADEntry[]; weekId: string; krId: string }) => void;
 }
@@ -291,9 +291,14 @@ const PeriodAlignmentView: React.FC<PeriodAlignmentViewProps> = ({
                             );
                             })}
                             {canCreateTask && (
-                              <button 
+                              <button
+                                type="button"
+                                aria-label="添加任务"
+                                title="添加任务"
                                 onClick={() => onAddTask(w.id, krId)}
-                                className="w-full py-2 rounded-lg border border-dashed border-slate-200 text-slate-300 hover:text-brand-600 hover:border-brand-300 hover:bg-brand-50 transition-all flex items-center justify-center opacity-0 group-hover:opacity-100"
+                                className={`w-full py-2 rounded-lg border border-dashed border-slate-200 text-slate-400 hover:text-brand-600 hover:border-brand-300 hover:bg-brand-50 transition-all flex items-center justify-center ${
+                                  tasks.length === 0 ? 'opacity-100' : 'opacity-60 group-hover:opacity-100'
+                                }`}
                               >
                                 <Plus size={14}/>
                               </button>

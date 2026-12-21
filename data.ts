@@ -253,6 +253,18 @@ const mapTaskRow = (t: any): PADEntry => ({
 });
 
 const USERS_SELECT_FIELDS = 'id,auth_id,username,name,role,department_id,pad_permissions,reviews,system_role_ids,custom_permissions,is_active,updated_at,row_version';
+const USERS_SELECT_FIELDS_LEGACY = 'id,auth_id,username,name,role,department_id,pad_permissions,reviews,system_role_ids,custom_permissions,updated_at,row_version';
+const isMissingUserActiveColumnError = (error: any): boolean => {
+  const message = String(error?.message || error?.details || '');
+  return (error?.code === '42703' || error?.code === 'PGRST204') && message.includes('is_active');
+};
+const fetchUsersRows = async () => {
+  let result = await supabase.from('users').select(USERS_SELECT_FIELDS);
+  if (result.error && isMissingUserActiveColumnError(result.error)) {
+    result = await supabase.from('users').select(USERS_SELECT_FIELDS_LEGACY);
+  }
+  return result;
+};
 const DEPARTMENTS_SELECT_FIELDS = 'id,name,manager_name,manager_user_id,responsibilities,roles,role_members,attributes,sub_departments,okrs,reviews,updated_at,row_version';
 const PROCESSES_SELECT_FIELDS = 'id,department_id,created_by,name,category,level,version,is_active,type,owner,co_owner,objective,nodes,links,history,updated_at,row_version';
 const STRATEGY_SELECT_FIELDS = 'id,mission,vision,customer_issues,employee_issues,company_okrs,updated_at,row_version';
@@ -354,7 +366,7 @@ export const getBootstrapData = async (): Promise<Pick<AppState, 'users' | 'syst
 
   try {
     const [usersRes, systemRolesRes, settingsData] = await Promise.all([
-      supabase.from('users').select(USERS_SELECT_FIELDS),
+      fetchUsersRows(),
       supabase.from('system_roles').select(SYSTEM_ROLES_SELECT_FIELDS),
       fetchSettingsRow()
     ]);
@@ -380,7 +392,7 @@ export const getBootstrapData = async (): Promise<Pick<AppState, 'users' | 'syst
 export const getUsers = async (): Promise<User[]> => {
   if (!isSupabaseConfigured()) throw new Error("Supabase not configured");
   try {
-    const { data, error } = await supabase.from('users').select(USERS_SELECT_FIELDS);
+    const { data, error } = await fetchUsersRows();
     if (error && !isIgnoredMissingTableError(error)) throw error;
     return (data || []).map(mapUserRow);
   } catch (e) {
@@ -410,7 +422,7 @@ export const getTaskCandidateUsers = async (): Promise<User[]> => {
     ({ data, error } = await supabase.rpc('get_task_candidate_users'));
 
     if (isIgnoredMissingFunctionError(error)) {
-      ({ data, error } = await supabase.from('users').select(USERS_SELECT_FIELDS));
+      ({ data, error } = await fetchUsersRows());
     }
 
     if (error && !isIgnoredMissingTableError(error)) throw error;

@@ -248,6 +248,7 @@ const ExecutionView: React.FC = () => {
     isManager: currentUserIsManager,
     selectedDepartmentId: selectedDeptId || undefined,
     currentDepartmentId: currentUser.departmentId,
+    canManageSelectedDepartment,
   });
   const canEditExecutionTask = permissions.update;
 
@@ -374,6 +375,7 @@ const ExecutionView: React.FC = () => {
         isManager: currentUserIsManager,
         selectedDepartmentId: newTask.departmentId,
         currentDepartmentId: currentUser.departmentId,
+        canManageSelectedDepartment,
       });
     }
     if (!isNewTask && !currentUserIsAdmin && oldTask) {
